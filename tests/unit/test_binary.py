@@ -26,9 +26,7 @@ def test_encode_point_set_matches_reference_bytes():
     # - Y = -2.5 (float, 4 octets)           : \x00\x00\x20\xc0 -> 000020c0
     expected_bytes = bytes.fromhex("010000000000803f000020c0")
 
-    # Étape Séance 4 : On s'attend à ce que la fonction lève NotImplementedError
-    with pytest.raises(NotImplementedError):
-        assert encode_point_set(points) == expected_bytes
+    assert encode_point_set(points) == expected_bytes
 
 
 def test_decode_point_set_matches_reference_bytes():
@@ -38,9 +36,7 @@ def test_decode_point_set_matches_reference_bytes():
     reference_bytes = bytes.fromhex("010000000000803f000020c0")
     expected_points = [(1.0, -2.5)]
 
-    # Étape Séance 4 : On s'attend à ce que la fonction lève NotImplementedError
-    with pytest.raises(NotImplementedError):
-        assert decode_point_set(reference_bytes) == expected_points
+    assert decode_point_set(reference_bytes) == expected_points
 
 
 def test_empty_point_set_round_trip():
@@ -123,3 +119,72 @@ def test_triangles_reject_invalid_vertex_index():
 
     with pytest.raises(ValueError):
         validate_triangles([(0.0, 0.0), (1.0, 0.0)], [(0, 1, 2)])
+
+"""Parametrage de tests pour les fonctions d'encodage et de décodage du format binaire des PointSet et Triangles.
+    Avec les jeux de données suivants, on vérifie que les fonctions lèvent bien une exception ValueError pour des entrées invalides."""
+@pytest.mark.parametrize(
+    "points",
+    [
+        [(1.0,)],
+        [(float("nan"), 0.0)],
+    ],
+)
+def test_encode_point_set_rejects_invalid_coordinates(points):
+    """Vérifie que l'encodage refuse les coordonnées invalides."""
+    from triangulator.binary import encode_point_set
+
+    with pytest.raises(ValueError):
+        encode_point_set(points)
+
+
+@pytest.mark.parametrize("triangles", [[(0, 1)], [(0, 0, 1)], [(0, 1, 3)]])
+def test_encode_triangles_rejects_invalid_indices(triangles):
+    """Vérifie que l'encodage refuse les indices de triangle invalides. les indices valides sont des entiers positifs."""
+    from triangulator.binary import encode_triangles
+
+    points = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)]
+
+    with pytest.raises(ValueError):
+        encode_triangles(points, triangles)
+
+
+def test_decode_triangles_rejects_truncated_payload():
+    """Vérifie que le décodage refuse les données tronquées. Les données tronquées sont celles dont la taille ne correspond pas au nombre de points ou de triangles annoncés."""
+    from triangulator.binary import decode_triangles, encode_triangles
+
+    payload = encode_triangles(
+        [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)],
+        [(0, 1, 2)],
+    )
+
+    with pytest.raises(ValueError):
+        decode_triangles(payload[:-1])
+
+
+@pytest.mark.parametrize("data", [b"", b"\x00\x00\x00\x00"])
+def test_decode_triangles_rejects_missing_headers(data):
+    """Vérifie que le décodage refuse les données sans en-têtes. Les en-têtes sont les 4 premiers octets qui indiquent le nombre de points et de triangles."""
+    from triangulator.binary import decode_triangles
+
+    with pytest.raises(ValueError):
+        decode_triangles(data)
+
+
+def test_encode_point_set_rejects_coordinates_outside_float32_range():
+    """Refuse une coordonnée qui ne tient pas dans un float32."""
+    from triangulator.binary import encode_point_set
+
+    with pytest.raises(ValueError):
+        encode_point_set([(1e100, 0.0)])
+
+
+def test_encode_triangles_rejects_boolean_indices():
+    """Vérifie que l'encodage refuse les indices de triangle qui ne sont pas des entiers. Les indices doivent être des entiers positifs."""
+    from triangulator.binary import encode_triangles
+
+    points = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)]
+
+    with pytest.raises(ValueError):
+        encode_triangles(points, [(True, 1, 2)])
+
+

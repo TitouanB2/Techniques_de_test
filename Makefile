@@ -1,20 +1,20 @@
 .PHONY: test unit_test perf_test coverage lint doc
 
 test:
-	pytest
+	python -m pytest
 
 unit_test:
-	pytest -m "not performance"
+	python -m pytest -m "not performance"
 
 perf_test:
-	pytest -m performance -s
+	python -m pytest -m performance -s
 
 coverage:
-	coverage run -m pytest -m "not performance"
+	coverage run --source=triangulator,point_set_manager -m pytest -m "not performance"
 	coverage report -m
 
 lint:
 	ruff check .
 
 doc:
-	pdoc --html --output-dir docs triangulator
+	pdoc --html --force --output-dir docs triangulator point_set_manager

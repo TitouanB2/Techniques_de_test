@@ -97,3 +97,46 @@ def test_fetch_point_set_maps_timeout():
             "123e4567-e89b-12d3-a456-426614174000",
             "http://point-set-manager",
         )
+
+
+def test_fetch_point_set_maps_other_http_errors():
+    """Vérifie que les autres codes HTTP sont traduits en indisponibilité du service distant a cause de l'incapacité du client à traiter la réponse."""
+    from triangulator.point_set_client import (
+        PointSetManagerUnavailable,
+        fetch_point_set,
+    )
+
+    error = HTTPError(
+        "http://point-set-manager/pointset/id", 503, "Unavailable", {}, None
+    )
+    with (
+        patch("urllib.request.urlopen", side_effect=error),
+        pytest.raises(PointSetManagerUnavailable),
+    ):
+        fetch_point_set(
+            "123e4567-e89b-12d3-a456-426614174000",
+            "http://point-set-manager",
+        )
+
+
+def test_fetch_point_set_maps_invalid_binary_response():
+    """Vérifie que les réponses binaires invalides sont traduites en indisponibilité du service distant car le client ne peut pas les traiter."""
+    from triangulator.point_set_client import (
+        PointSetManagerUnavailable,
+        fetch_point_set,
+    )
+
+    response = MagicMock()
+    response.__enter__.return_value = response
+    # Cette réponse n'est pas un PointSet binaire valide : le client ne peut
+    # donc pas la décoder et doit signaler l'indisponibilité du service.
+    response.read.return_value = b"\x01\x00"
+
+    with (
+        patch("urllib.request.urlopen", return_value=response),
+        pytest.raises(PointSetManagerUnavailable),
+    ):
+        fetch_point_set(
+            "123e4567-e89b-12d3-a456-426614174000",
+            "http://point-set-manager",
+        )
